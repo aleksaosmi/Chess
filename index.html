@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interaktivni Šah - Chaturanga Premium</title>
+    <style>
+        /* Postavljanje globalnog stila i fonta - Premium, tamni tonovi */
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #0e1a27; /* Ultra tamna pozadina za premium osećaj */
+            color: #e0e0e0;
+        }
+
+        /* Glavni kontejner igre */
+        .game-container {
+            background-color: #1a2b3c; /* Duboka plavo-siva baza */
+            padding: 40px;
+            border-radius: 25px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.05);
+            text-align: center;
+            border: 4px solid #3e8bff; /* Vibrantan plavi okvir */
+        }
+
+        /* Naslov i status */
+        h1 {
+            color: #9dd4d4; /* Svetlija cijan plava */
+            margin-bottom: 25px;
+            font-size: 2.2rem;
+            text-shadow: 1px 1px 5px rgba(0, 0, 0, 0.7);
+        }
+
+        #status-message {
+            margin-bottom: 30px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            padding: 14px;
+            border-radius: 12px;
+            background-color: #0a131b; 
+            color: #ffffff;
+            transition: background-color 0.3s, color 0.3s;
+            box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.5);
+            min-width: 300px;
+        }
+
+        /* Kontejner za tablu i koordinate */
+        .board-wrapper {
+            display: flex;
+            position: relative;
+            user-select: none;
+        }
+
+        /* Šahovska tabla */
+        #chessboard {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 550px; /* Povećana veličina table */
+            height: 550px;
+            border: 5px solid #0a131b;
+            box-shadow: 0 0 35px rgba(0, 0, 0, 0.7);
+            border-radius: 5px;
+            overflow: hidden;
+            z-index: 10;
+        }
+
+        /* Boje polja (Jaka Plava Tema) */
+        .light {
+            background-color: #9dd4d4; /* Svetla Cijan/Seafoam */
+        }
+        .dark {
+            background-color: #004060; /* Vrlo duboka Morska Plava */
+        }
+
+        /* Polja na tabli */
+        .square {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s, transform 0.05s;
+            position: relative;
+        }
+
+        /* Hover efekat na polju */
+        .square:hover:not(.selected) {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Stil za figure (SVG) */
+        .piece svg {
+            width: 95%; /* Maksimalna veličina figure */
+            height: 95%;
+            pointer-events: none;
+            /* Snažniji shadow za 3D efekat */
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.9)) saturate(1.1);
+            transition: transform 0.1s;
+        }
+
+        /* Isticanje selektovane figure */
+        .selected {
+            background-color: #ff9f1c !important; /* Jaka Narandžasta/Zlatna */
+            transform: scale(1.03);
+        }
+        .selected .piece svg {
+             transform: translateY(-3px);
+        }
+
+        /* Isticanje mogućih poteza/hvatanja */
+        .highlight-move {
+            outline: 5px solid rgba(52, 211, 169, 0.8); /* Mint zelena za potez */
+            outline-offset: -5px;
+            /* Dodavanje svetlog kruga za prazna polja */
+            position: relative;
+        }
+
+        .highlight-move::after {
+            content: '';
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            border-radius: 50%;
+            background-color: rgba(52, 211, 169, 0.5);
+        }
+        
+        /* Isticanje mogućih figura za hvatanje */
+        .highlight-capture {
+            outline: 5px solid #ff0000; /* Jaka Crvena za hvatanje */
+            outline-offset: -5px;
+        }
+
+        /* Stilovi za koordinate */
+        .coordinates {
+            position: absolute;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #d0d0d0;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 5;
+        }
+
+        /* Brojevi (redovi 1-8) - Leva strana */
+        .row-coords {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            position: absolute;
+            top: 0;
+            left: -30px; /* Postavlja ih levo od table */
+            height: 100%;
+        }
+        .row-coords > div {
+            height: calc(100% / 8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #7ed6df;
+        }
+        
+        /* Slova (kolone A-H) - Donja strana */
+        .col-coords {
+            display: flex;
+            justify-content: space-around;
+            position: absolute;
+            bottom: -30px; /* Postavlja ih ispod table */
+            width: 100%;
+            left: 0;
+        }
+        .col-coords > div {
+            width: calc(100% / 8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #7ed6df;
+        }
+
+
+        /* Prilagodljivost za manje ekrane */
+        @media (max-width: 700px) {
+            #chessboard {
+                width: 85vw;
+                height: 85vw;
+                border: 3px solid #0a131b;
+            }
+            .game-container {
+                padding: 10px;
+                border-radius: 15px;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            #status-message {
+                font-size: 1rem;
+                margin-bottom: 15px;
+                min-width: unset;
+            }
+            .row-coords { left: -20px; font-size: 0.7rem; }
+            .col-coords { bottom: -20px; font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+<div class="game-container">
+    <h1>Chaturanga (Drevni Šah)</h1>
+    <div id="status-message">Beli (Svetla Armija) je na potezu.</div>
+    <div class="board-wrapper">
+        <div id="chessboard">
+            <!-- Šahovska tabla će biti generisana ovde putem JavaScripta -->
+        </div>
+        <div id="row-coords" class="coordinates row-coords"></div>
+        <div id="col-coords" class="coordinates col-coords"></div>
+    </div>
+</div>
+
+<script>
+    // Konstante i inicijalizacija
+    const boardElement = document.getElementById('chessboard');
+    const statusMessage = document.getElementById('status-message');
+    const PIECE_SVGS = getPieceSVGs();
+    
+    let board = initializeBoard();
+    let selectedSquare = null;
+    let currentTurn = 'white'; // 'white' ili 'black'
+    let isGameOver = false;
+
+    // Funkcija za renderovanje koordinata (A-H, 1-8)
+    function renderCoordinates() {
+        const rowCoordsElement = document.getElementById('row-coords');
+        const colCoordsElement = document.getElementById('col-coords');
+
+        rowCoordsElement.innerHTML = '';
+        colCoordsElement.innerHTML = '';
+        
+        // Brojevi (1-8)
+        for (let i = 8; i >= 1; i--) {
+            const num = document.createElement('div');
+            num.textContent = i;
+            rowCoordsElement.appendChild(num);
+        }
+
+        // Slova (A-H)
+        const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+        cols.forEach(letter => {
+            const char = document.createElement('div');
+            char.textContent = letter;
+            colCoordsElement.appendChild(char);
+        });
+    }
+
+
+    // --- Pomoćne funkcije za figure i inicijalizaciju ---
+
+    // Funkcija koja vraća SVG kodove za Chaturanga figure
+    function getPieceSVGs() {
+        // Chaturanga/Shatranj stil (General, Slon, Kočija, Konj, Pešadinac, Raja)
+        const blackColorFill = "#1f1f1f"; // Obsidian
+        const whiteColorFill = "#e0e0e0"; // Silver
+        const blackStrokeColor = "#000000";
+        const whiteStrokeColor = "#555555";
+        const strokeWidth = "1.5";
+        const baseFill = "#111111"; // Tamna baza za crne, svetla za bele
+
+        // Detaljni SVG dizajni u Chaturanga/Apstraktnom stilu
+        const pieceData = {
+            // Kralj (Raja - K) - Najviša figura, simbol krune/trona
+            'K': `<svg viewBox="0 0 45 45" fill="${blackColorFill}" stroke="${blackStrokeColor}" stroke-width="${strokeWidth}"><path d="M10.5,39.5L34.5,39.5L33.5,37.5L11.5,37.5L10.5,39.5Z" fill="${baseFill}"/><path d="M15 37.5L15 20c0-5 3-8 7.5-8s7.5 3 7.5 8L30 37.5Z" fill="${blackColorFill}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22.5" cy="12.5" r="4.5" fill="none" stroke="${blackStrokeColor}" stroke-width="2.5"/><path d="M22.5 17L22.5 8M18.5 12.5L26.5 12.5" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+            
+            // Kraljica (Mantri/Vizier - Q) - General, manji od kralja, jednostavniji tron
+            'Q': `<svg viewBox="0 0 45 45" fill="${blackColorFill}" stroke="${blackStrokeColor}" stroke-width="${strokeWidth}"><path d="M10.5,39.5L34.5,39.5L33.5,37.5L11.5,37.5L10.5,39.5Z" fill="${baseFill}"/><path d="M17 37.5L17 22c0-4 3-6 5.5-6s5.5 2 5.5 6L28 37.5Z" fill="${blackColorFill}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22.5" cy="16.5" r="3.5" fill="none" stroke="${blackStrokeColor}" stroke-width="2"/></svg>`,
+            
+            // Top (Ratha/Kočija - R) - Pravougaonik sa zupcima/točkovima
+            'R': `<svg viewBox="0 0 45 45" fill="${blackColorFill}" stroke="${blackStrokeColor}" stroke-width="${strokeWidth}"><path d="M9.5,39.5L35.5,39.5L35.5,36.5L9.5,36.5Z" fill="${baseFill}"/><rect x="15" y="16" width="15" height="21.5" fill="${blackColorFill}" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 16L32 16M13 19L32 19" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M15 16L15 12 M30 16L30 12 M22.5 16L22.5 12" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+            
+            // Lovac (Gaja/Slon - B) - Dve kvrge (Afrasiab/Shatranj stil)
+            'B': `<svg viewBox="0 0 45 45" fill="${blackColorFill}" stroke="${blackStrokeColor}" stroke-width="${strokeWidth}"><path d="M12.5,37.5L32.5,37.5L33.5,39.5L11.5,39.5L12.5,37.5Z" fill="${baseFill}"/><path d="M18 37.5L18 25c0-3 3-5 5-5s5 2 5 5L27 37.5Z" fill="${blackColorFill}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20.5" cy="22" r="2.5" fill="none" stroke="${blackStrokeColor}" stroke-width="1.5"/><circle cx="25.5" cy="22" r="2.5" fill="none" stroke="${blackStrokeColor}" stroke-width="1.5"/><path d="M22.5 19L22.5 15" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`,
+            
+            // Skakač (Ashva/Konj - N) - Stilizovana glava konja (bliža Stauntonu, ali jednostavnija)
+            'N': `<svg viewBox="0 0 45 45" fill="${blackColorFill}" stroke="${blackStrokeColor}" stroke-width="${strokeWidth}"><path d="M22 10s10.5 1 16 29H8s1.5-12 10.5-16c5.7-2.3 9.4-1.7 12.5-.2V10z" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 10s4 1 5 3.5 0 9-2 12M22 10s-4 0-5 3M15 39L30 39M15 36L30 36" fill="${blackColorFill}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.5,37.5L32.5,37.5L33.5,39.5L11.5,39.5L12.5,37.5Z" fill="${baseFill}"/></svg>`,
+            
+            // Pešak (Padati/Pešadinac - P) - Najmanja figura, samo kupola/štit
+            'P': `<svg viewBox="0 0 45 45" fill="${blackColorFill}" stroke="${blackStrokeColor}" stroke-width="${strokeWidth}"><path d="M12.5,37.5L32.5,37.5L33.5,39.5L11.5,39.5L12.5,37.5Z" fill="${baseFill}"/><circle cx="22.5" cy="30" r="5" fill="${blackColorFill}" stroke-linecap="round" stroke-linejoin="round"/><path d="M22.5 35L22.5 37.5" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+        };
+
+        // Kloniranje i bojenje za bele figure
+        const whitePieceData = {};
+        for (const [key, svg] of Object.entries(pieceData)) {
+            // Zamena primarne boje i boje baze/detalja
+            whitePieceData[key.toLowerCase()] = svg
+                .replace(new RegExp(blackColorFill, 'g'), whiteColorFill)
+                .replace(new RegExp(blackStrokeColor, 'g'), whiteStrokeColor)
+                .replace(new RegExp(baseFill, 'g'), whiteColorFill); 
+        }
+
+        // Spajanje crnih i belih figura
+        return { ...pieceData, ...whitePieceData };
+    }
+
+    // Inicijalizuje šahovsku tablu (8x8 matrica)
+    function initializeBoard() {
+        // Velika slova za crne (top, standardni šah)
+        // Mala slova za bele (dole)
+        const initialSetup = [
+            ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'],
+            ['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
+            [null, null, null, null, null, null, null, null],
+            [null, null, null, null, null, null, null, null],
+            [null, null, null, null, null, null, null, null],
+            [null, null, null, null, null, null, null, null],
+            ['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
+            ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r']
+        ];
+        return initialSetup;
+    }
+
+    // Određuje boju figure ('white' ili 'black')
+    function getPieceColor(piece) {
+        if (!piece) return null;
+        return piece === piece.toLowerCase() ? 'white' : 'black';
+    }
+
+    // --- Glavna logika kretanja i renderovanja ---
+
+    // Renderuje tablu na osnovu trenutnog stanja matrice 'board'
+    function renderBoard() {
+        boardElement.innerHTML = '';
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const square = document.createElement('div');
+                square.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+                square.dataset.row = r;
+                square.dataset.col = c;
+                square.id = `s-${r}-${c}`; // ID za lakšu manipulaciju
+                
+                const piece = board[r][c];
+                if (piece) {
+                    // Dodavanje figure kao SVG
+                    const pieceContainer = document.createElement('div');
+                    pieceContainer.className = 'piece';
+                    pieceContainer.innerHTML = PIECE_SVGS[piece];
+                    square.appendChild(pieceContainer);
+                }
+
+                // Dodavanje osluškivača događaja
+                square.addEventListener('click', handleSquareClick);
+                boardElement.appendChild(square);
+            }
+        }
+        updateStatus();
+        renderCoordinates(); // Dodato renderovanje koordinata
+    }
+
+    // Ažurira poruku o statusu igre
+    function updateStatus() {
+        if (isGameOver) {
+            statusMessage.textContent = `Igra je završena. ${currentTurn === 'white' ? 'Crna' : 'Svetla'} armija je pobedila!`;
+            statusMessage.style.backgroundColor = '#ff0000';
+            statusMessage.style.color = '#ffffff';
+        } else {
+            const turnText = currentTurn === 'white' ? 'Svetla Armija' : 'Crna Armija';
+            statusMessage.textContent = `${turnText} je na potezu.`;
+            statusMessage.style.backgroundColor = currentTurn === 'white' ? '#9dd4d4' : '#004060';
+            statusMessage.style.color = currentTurn === 'white' ? '#0a131b' : '#ffffff';
+        }
+    }
+
+    // Ističe sva polja koja su validne destinacije za izabranu figuru
+    function highlightValidMoves(r, c) {
+        // Ukloni sva prethodna isticanja
+        document.querySelectorAll('.highlight-move, .highlight-capture').forEach(sq => {
+            sq.classList.remove('highlight-move', 'highlight-capture');
+            sq.style.removeProperty('outline'); // Ukloni i inline stil za slučaj
+        });
+
+        const piece = board[r][c];
+        if (!piece) return;
+
+        // Dobijanje validnih destinacija (polja)
+        const validMoves = getValidMoves(r, c, piece);
+
+        validMoves.forEach(move => {
+            const [targetR, targetC] = move;
+            const targetSquare = document.getElementById(`s-${targetR}-${targetC}`);
+            if (targetSquare) {
+                if (board[targetR][targetC] !== null) {
+                    // To je hvatanje
+                    targetSquare.classList.add('highlight-capture');
+                } else {
+                    // To je samo kretanje
+                    targetSquare.classList.add('highlight-move');
+                }
+            }
+        });
+    }
+
+    // --- Implementacija osnovne logike kretanja figura (Standardna Šahovska Pravila) ---
+    // NAPOMENA: Logika kretanja je zadržana standardna (Pešak, Top, Lovac, Kraljica, Kralj, Skakač).
+    // Za punu Chaturanga funkcionalnost (npr. kretanje Slona), logika bi morala biti prilagođena.
+    function getValidMoves(fromR, fromC, piece) {
+        const moves = [];
+        const pieceType = piece.toUpperCase();
+        const pieceColor = getPieceColor(piece);
+
+        const directions = [];
+
+        // Kretanje pešaka (Padati/Pawn - P/p)
+        if (pieceType === 'P') {
+            const direction = pieceColor === 'white' ? -1 : 1; // Beli ide gore (-1), crni dole (1)
+            
+            // Kretanje napred za jedno polje
+            let nextR = fromR + direction;
+            if (nextR >= 0 && nextR < 8 && board[nextR][fromC] === null) {
+                moves.push([nextR, fromC]);
+                // Početni potez za dva polja
+                if ((pieceColor === 'white' && fromR === 6) || (pieceColor === 'black' && fromR === 1)) {
+                    const nextNextR = fromR + 2 * direction;
+                    if (board[nextNextR][fromC] === null) {
+                        moves.push([nextNextR, fromC]);
+                    }
+                }
+            }
+
+            // Hvatanje dijagonalno
+            for (const dC of [-1, 1]) {
+                const captureR = fromR + direction;
+                const captureC = fromC + dC;
+                if (captureR >= 0 && captureR < 8 && captureC >= 0 && captureC < 8) {
+                    const targetPiece = board[captureR][captureC];
+                    if (targetPiece && getPieceColor(targetPiece) !== pieceColor) {
+                        moves.push([captureR, captureC]); // Mogućnost hvatanja!
+                    }
+                }
+            }
+            return moves;
+        }
+
+
+        // Kretanje topa (Ratha/Rook - R/r)
+        if (pieceType === 'R') {
+            directions.push([1, 0], [-1, 0], [0, 1], [0, -1]); // 4 pravca: dole, gore, desno, levo
+        }
+        
+        // Kretanje lovca (Gaja/Bishop - B/b)
+        if (pieceType === 'B') {
+            directions.push([1, 1], [1, -1], [-1, 1], [-1, -1]); // 4 dijagonalna pravca
+        }
+
+        // Kretanje kraljice (Mantri/Queen - Q/q)
+        if (pieceType === 'Q') {
+            // Kombinacija topa i lovca
+            directions.push([1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]);
+        }
+
+        // Kretanje kralja (Raja/King - K/k)
+        if (pieceType === 'K') {
+            // Svi pravci, ali samo za jedno polje
+            const kingMoves = [];
+            for (let dR = -1; dR <= 1; dR++) {
+                for (let dC = -1; dC <= 1; dC++) {
+                    if (dR === 0 && dC === 0) continue;
+                    const targetR = fromR + dR;
+                    const targetC = fromC + dC;
+                    if (isValidDestination(targetR, targetC, pieceColor)) {
+                         kingMoves.push([targetR, targetC]);
+                    }
+                }
+            }
+            return kingMoves;
+        }
+        
+        // Kretanje skakača (Ashva/Knight - N/n)
+        if (pieceType === 'N') {
+            const knightOffsets = [
+                [2, 1], [2, -1], [-2, 1], [-2, -1],
+                [1, 2], [1, -2], [-1, 2], [-1, -2]
+            ];
+            const knightMoves = [];
+            knightOffsets.forEach(([dR, dC]) => {
+                const targetR = fromR + dR;
+                const targetC = fromC + dC;
+                if (isValidDestination(targetR, targetC, pieceColor)) {
+                    knightMoves.push([targetR, targetC]);
+                }
+            });
+            return knightMoves;
+        }
+
+
+        // Logika za Ratha, Gaja i Mantri (figura se kreće dok ne udari u ivicu ili figuru)
+        directions.forEach(([dR, dC]) => {
+            for (let i = 1; i < 8; i++) {
+                const targetR = fromR + dR * i;
+                const targetC = fromC + dC * i;
+
+                if (targetR < 0 || targetR >= 8 || targetC < 0 || targetC >= 8) {
+                    break; // Van table
+                }
+
+                const targetPiece = board[targetR][targetC];
+
+                if (targetPiece === null) {
+                    // Prazno polje, validan potez
+                    moves.push([targetR, targetC]);
+                } else {
+                    // Polje je zauzeto
+                    if (getPieceColor(targetPiece) !== pieceColor) {
+                        moves.push([targetR, targetC]); // Hvatanje (ovo je ključni deo)
+                    }
+                    // Bilo da je hvatanje ili blokiranje sopstvenom figurom, zaustavi kretanje u ovom pravcu
+                    break;
+                }
+            }
+        });
+
+        return moves;
+    }
+
+    // Proverava da li je destinacija validna (unutar table i nije zauzeta sopstvenom figurom)
+    function isValidDestination(r, c, pieceColor) {
+        if (r < 0 || r >= 8 || c < 0 || c >= 8) return false;
+        const targetPiece = board[r][c];
+        if (targetPiece && getPieceColor(targetPiece) === pieceColor) return false;
+        return true;
+    }
+
+
+    // --- Rukovanje klikovima ---
+
+    // Glavni osluškivač događaja za klik na polje
+    function handleSquareClick(event) {
+        if (isGameOver) return;
+        
+        const square = event.currentTarget;
+        const r = parseInt(square.dataset.row);
+        const c = parseInt(square.dataset.col);
+        const piece = board[r][c];
+
+        if (selectedSquare) {
+            const selectedR = parseInt(selectedSquare.dataset.row);
+            const selectedC = parseInt(selectedSquare.dataset.col);
+            
+            // Pokušaj kretanja/hvatanja
+            if (isValidMove(selectedR, selectedC, r, c)) {
+                makeMove(selectedR, selectedC, r, c);
+                clearSelection();
+                switchTurn();
+                renderBoard(); // Ponovo renderuj tablu nakon poteza
+            } else {
+                // Ako kliknemo na drugu figuru istog igrača, selektuj je
+                if (piece && getPieceColor(piece) === currentTurn) {
+                    clearSelection();
+                    selectPiece(r, c, square);
+                } else {
+                    // Nevažeći potez (ili hvatanje sopstvene figure/praznog polja bez valjanog poteza)
+                    alertMessage("Nevažeći potez!");
+                }
+            }
+        } else {
+            // Prvi klik: Selektovanje figure
+            if (piece && getPieceColor(piece) === currentTurn) {
+                selectPiece(r, c, square);
+            }
+        }
+    }
+
+    // Selektuje figuru
+    function selectPiece(r, c, squareElement) {
+        selectedSquare = squareElement;
+        selectedSquare.classList.add('selected');
+        highlightValidMoves(r, c);
+    }
+
+    // Uklanja selekciju
+    function clearSelection() {
+        if (selectedSquare) {
+            selectedSquare.classList.remove('selected');
+            selectedSquare = null;
+        }
+        // Ukloni sva isticanja
+        document.querySelectorAll('.highlight-move, .highlight-capture').forEach(sq => {
+            sq.classList.remove('highlight-move', 'highlight-capture');
+            sq.style.removeProperty('outline'); 
+            sq.style.removeProperty('background-color');
+        });
+    }
+
+    // Proverava da li je potez validan na osnovu dozvoljenih kretanja
+    function isValidMove(fromR, fromC, toR, toC) {
+        const piece = board[fromR][fromC];
+        if (!piece) return false;
+
+        const validMoves = getValidMoves(fromR, fromC, piece);
+        
+        // Proveri da li je [toR, toC] u listi validnih poteza
+        // Koristimo .some() za proveru da li postoji par [toR, toC]
+        return validMoves.some(move => move[0] === toR && move[1] === toC);
+    }
+
+    // Izvršava potez
+    function makeMove(fromR, fromC, toR, toC) {
+        const piece = board[fromR][fromC];
+        const targetPiece = board[toR][toC];
+
+        if (targetPiece) {
+            console.log(`${getPieceColor(piece)} figura ${piece.toUpperCase()} (Chaturanga) je uhvatila ${getPieceColor(targetPiece)} figuru ${targetPiece.toUpperCase()}!`);
+
+            // Provera da li je Kralj (Raja) uhvaćen
+            if (targetPiece.toUpperCase() === 'K') {
+                isGameOver = true;
+            }
+        }
+
+        // Ažuriranje matrice stanja table
+        board[toR][toC] = piece;
+        board[fromR][fromC] = null;
+    }
+
+    // Menja red (turn)
+    function switchTurn() {
+        currentTurn = currentTurn === 'white' ? 'black' : 'white';
+    }
+
+    // Jednostavna zamena za alert() - koristi status bar
+    function alertMessage(message) {
+        const originalText = statusMessage.textContent;
+        const originalBg = statusMessage.style.backgroundColor;
+        const originalColor = statusMessage.style.color;
+        
+        statusMessage.textContent = message;
+        statusMessage.style.backgroundColor = '#ff9f1c'; // Upozoravajuća narandžasta
+        statusMessage.style.color = '#1a1a1a';
+
+        setTimeout(() => {
+            updateStatus(); // Vraćanje na normalan status
+        }, 1500); 
+    }
+
+    // Pokretanje aplikacije
+    window.onload = function() {
+        renderBoard();
+        console.log("Šahovska tabla je inicijalizovana u Chaturanga dizajnu.");
+    };
+
+</script>
